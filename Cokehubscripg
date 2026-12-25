@@ -1,0 +1,1080 @@
+
+--[[
+    COKE HUB V7 - KEY EDITION
+    Cloudflare Key System
+    24 Hour Keys
+    Automatic Game Detection
+    Fly Mobile + PC
+    GEF Special Features
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Lighting = game:GetService("Lighting")
+local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
+
+local LP = Players.LocalPlayer
+local PlayerGui = LP:WaitForChild("PlayerGui")
+
+-- KEY CONFIGURATION
+local KEY_SERVER =
+    "https://cokehub-key.amonchud.workers.dev/verify"
+
+local KEY_PAGE =
+    "https://amonchud-netizen.github.io/Cokehubvkey/"
+
+local Request = request or http_request or
+    (syn and syn.request)
+
+if not Request then
+    warn("Coke Hub: HTTP requests unavailable")
+    return
+end
+
+-- CLEAN OLD GUI
+for _, name in ipairs({
+    "CokeLoading",
+    "CokeFlyControls",
+    "CokeKeySystem"
+}) do
+    local old = PlayerGui:FindFirstChild(name)
+    if old then old:Destroy() end
+end
+
+-- KEY VERIFICATION
+local function VerifyKey(key)
+    local success, response = pcall(function()
+        return Request({
+            Url = KEY_SERVER,
+            Method = "POST",
+            Headers = {
+                ["Content-Type"] = "application/json"
+            },
+            Body = HttpService:JSONEncode({
+                key = key
+            })
+        })
+    end)
+
+    if not success or not response then
+        return false, "Server connection error"
+    end
+
+    if response.StatusCode ~= 200 then
+        return false, "Server error: " ..
+            tostring(response.StatusCode)
+    end
+
+    local decoded, data = pcall(function()
+        return HttpService:JSONDecode(response.Body)
+    end)
+
+    if not decoded or type(data) ~= "table" then
+        return false, "Invalid server response"
+    end
+
+    return data.valid == true,
+        data.valid and "Key accepted"
+        or (data.reason or "Invalid or expired")
+end
+
+-- KEY INTERFACE
+local KeyGui = Instance.new("ScreenGui")
+KeyGui.Name = "CokeKeySystem"
+KeyGui.ResetOnSpawn = false
+KeyGui.Parent = PlayerGui
+
+local KeyFrame = Instance.new("Frame")
+KeyFrame.Size = UDim2.fromOffset(310, 205)
+KeyFrame.Position = UDim2.new(0.5, -155, 0.5, -102)
+KeyFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+KeyFrame.Parent = KeyGui
+
+Instance.new("UICorner", KeyFrame).CornerRadius =
+    UDim.new(0, 14)
+
+local KeyTitle = Instance.new("TextLabel")
+KeyTitle.Size = UDim2.new(1, 0, 0, 42)
+KeyTitle.BackgroundTransparency = 1
+KeyTitle.Text = "COKE HUB V7"
+KeyTitle.TextColor3 = Color3.fromRGB(255, 40, 40)
+KeyTitle.Font = Enum.Font.GothamBold
+KeyTitle.TextSize = 21
+KeyTitle.Parent = KeyFrame
+
+local KeyInput = Instance.new("TextBox")
+KeyInput.Position = UDim2.fromOffset(20, 55)
+KeyInput.Size = UDim2.new(1, -40, 0, 38)
+KeyInput.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+KeyInput.TextColor3 = Color3.new(1, 1, 1)
+KeyInput.PlaceholderText = "Enter your key..."
+KeyInput.Text = ""
+KeyInput.Font = Enum.Font.Gotham
+KeyInput.TextSize = 14
+KeyInput.ClearTextOnFocus = false
+KeyInput.Parent = KeyFrame
+
+Instance.new("UICorner", KeyInput).CornerRadius =
+    UDim.new(0, 8)
+
+local VerifyButton = Instance.new("TextButton")
+VerifyButton.Position = UDim2.fromOffset(20, 105)
+VerifyButton.Size = UDim2.new(1, -40, 0, 35)
+VerifyButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+VerifyButton.Text = "VERIFY KEY"
+VerifyButton.TextColor3 = Color3.new(1, 1, 1)
+VerifyButton.Font = Enum.Font.GothamBold
+VerifyButton.TextSize = 14
+VerifyButton.Parent = KeyFrame
+
+Instance.new("UICorner", VerifyButton).CornerRadius =
+    UDim.new(0, 8)
+
+local GetKeyButton = Instance.new("TextButton")
+GetKeyButton.Position = UDim2.fromOffset(20, 147)
+GetKeyButton.Size = UDim2.new(1, -40, 0, 30)
+GetKeyButton.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+GetKeyButton.Text = "GET KEY"
+GetKeyButton.TextColor3 = Color3.new(1, 1, 1)
+GetKeyButton.Font = Enum.Font.GothamBold
+GetKeyButton.TextSize = 13
+GetKeyButton.Parent = KeyFrame
+
+Instance.new("UICorner", GetKeyButton).CornerRadius =
+    UDim.new(0, 8)
+
+local KeyStatus = Instance.new("TextLabel")
+KeyStatus.Position = UDim2.fromOffset(10, 180)
+KeyStatus.Size = UDim2.new(1, -20, 0, 20)
+KeyStatus.BackgroundTransparency = 1
+KeyStatus.Text = "24-hour key protection"
+KeyStatus.TextColor3 = Color3.new(1, 1, 1)
+KeyStatus.TextSize = 11
+KeyStatus.Parent = KeyFrame
+
+local KeyAccepted = false
+local CheckingKey = false
+
+GetKeyButton.MouseButton1Click:Connect(function()
+    if setclipboard then
+        local ok = pcall(setclipboard, KEY_PAGE)
+        if ok then
+            GetKeyButton.Text = "LINK COPIED!"
+        else
+            GetKeyButton.Text = "COPY FAILED"
+        end
+    else
+        GetKeyButton.Text = "USE THE KEY PAGE"
+    end
+end)
+
+VerifyButton.MouseButton1Click:Connect(function()
+    if CheckingKey then return end
+
+    if KeyInput.Text:gsub("%s", "") == "" then
+        KeyStatus.Text = "Enter your key!"
+        return
+    end
+
+    CheckingKey = true
+    VerifyButton.Text = "CHECKING..."
+    KeyStatus.Text = "Connecting to server..."
+
+    task.spawn(function()
+        local valid, message = VerifyKey(KeyInput.Text)
+
+        if valid then
+            KeyAccepted = true
+            VerifyButton.Text = "ACCEPTED!"
+            KeyStatus.Text = "Welcome to Coke Hub!"
+            KeyStatus.TextColor3 =
+                Color3.fromRGB(50, 255, 100)
+
+            task.wait(0.7)
+            KeyGui:Destroy()
+        else
+            VerifyButton.Text = "TRY AGAIN"
+            KeyStatus.Text = tostring(message)
+            KeyStatus.TextColor3 =
+                Color3.fromRGB(255, 70, 70)
+
+            CheckingKey = false
+        end
+    end)
+end)
+
+repeat task.wait() until KeyAccepted
+
+-- WINDUI
+local WindUI = loadstring(game:HttpGet(
+    "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"
+))()
+
+-- GAME DETECTION
+local GameId = game.PlaceId
+local GameName = "Unknown Game"
+
+local success, info = pcall(function()
+    return MarketplaceService:GetProductInfo(GameId)
+end)
+
+if success and info then
+    GameName = info.Name
+end
+
+-- GAME DATABASE
+local GameDatabase = {
+    [2753915549] = {
+        Name = "Blox Fruits",
+        Scripts = {
+            {
+                Name = "Redz Hub",
+                Description = "Blox Fruits Hub",
+                Callback = function()
+                    WindUI:Notify({
+                        Title = "Redz Hub",
+                        Content = "Configura una fuente verificada.",
+                        Duration = 4
+                    })
+                end
+            }
+        }
+    },
+
+    [15135285305] = {
+        Name = "GEF",
+        Scripts = {
+            {
+                Name = "GEF Info",
+                Description = "Features especiales de GEF",
+                Callback = function()
+                    WindUI:Notify({
+                        Title = "GEF Detected",
+                        Content = "Features especiales activadas",
+                        Duration = 3
+                    })
+                end
+            }
+        }
+    }
+}
+
+local CurrentGame = GameDatabase[GameId]
+local IsGEF = CurrentGame and CurrentGame.Name == "GEF"
+local IsUnknown = not CurrentGame
+
+-- CHARACTER
+local Character
+local Humanoid
+local RootPart
+
+local Flying = false
+local Descending = false
+local Ascending = false
+local FlySpeed = 50
+
+local BodyVelocity
+local BodyGyro
+local FlyConnection
+
+local OldAutoRotate = true
+local OldPlatformStand = false
+
+-- GEF STATES
+local Fullbright = false
+local OriginalBrightness
+local OriginalClockTime
+local OriginalFog
+local OriginalGlobalShadows
+
+local function GetCharacter()
+    Character = LP.Character or LP.CharacterAdded:Wait()
+    Humanoid = Character:WaitForChild("Humanoid")
+    RootPart = Character:WaitForChild("HumanoidRootPart")
+end
+
+GetCharacter()
+
+-- MOBILE FLY BUTTONS
+local FlyGui = Instance.new("ScreenGui")
+FlyGui.Name = "CokeFlyControls"
+FlyGui.ResetOnSpawn = false
+FlyGui.Enabled = false
+FlyGui.Parent = PlayerGui
+
+local function MakeFlyButton(name, text, position)
+    local button = Instance.new("TextButton")
+    button.Name = name
+    button.Size = UDim2.fromOffset(65, 55)
+    button.Position = position
+    button.BackgroundColor3 = Color3.fromRGB(145, 0, 0)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.Text = text
+    button.TextSize = 19
+    button.Font = Enum.Font.GothamBold
+    button.Parent = FlyGui
+
+    Instance.new("UICorner", button).CornerRadius =
+        UDim.new(0, 12)
+
+    return button
+end
+
+local UpButton = MakeFlyButton(
+    "Ascend", "▲", UDim2.new(1, -90, 0.55, -65)
+)
+
+local DownButton = MakeFlyButton(
+    "Descend", "▼", UDim2.new(1, -90, 0.55, 5)
+)
+
+UpButton.MouseButton1Down:Connect(function()
+    Ascending = true
+end)
+
+UpButton.MouseButton1Up:Connect(function()
+    Ascending = false
+end)
+
+UpButton.MouseLeave:Connect(function()
+    Ascending = false
+end)
+
+DownButton.MouseButton1Down:Connect(function()
+    Descending = true
+end)
+
+DownButton.MouseButton1Up:Connect(function()
+    Descending = false
+end)
+
+DownButton.MouseLeave:Connect(function()
+    Descending = false
+end)
+
+-- STOP FLY
+local function StopFly()
+    Flying = false
+    Ascending = false
+    Descending = false
+    FlyGui.Enabled = false
+
+    if FlyConnection then
+        FlyConnection:Disconnect()
+        FlyConnection = nil
+    end
+
+    if BodyVelocity then
+        BodyVelocity:Destroy()
+        BodyVelocity = nil
+    end
+
+    if BodyGyro then
+        BodyGyro:Destroy()
+        BodyGyro = nil
+    end
+
+    if Humanoid then
+        Humanoid.PlatformStand = OldPlatformStand
+        Humanoid.AutoRotate = OldAutoRotate
+
+        if Humanoid.Health > 0 then
+            Humanoid:ChangeState(
+                Enum.HumanoidStateType.GettingUp
+            )
+        end
+    end
+end
+
+-- START FLY
+local function StartFly()
+    if Flying then return end
+
+    GetCharacter()
+
+    if not Humanoid or not RootPart then return end
+
+    Flying = true
+
+    OldAutoRotate = Humanoid.AutoRotate
+    OldPlatformStand = Humanoid.PlatformStand
+
+    Humanoid.PlatformStand = true
+    Humanoid.AutoRotate = false
+
+    FlyGui.Enabled = UIS.TouchEnabled
+
+    BodyVelocity = Instance.new("BodyVelocity")
+    BodyVelocity.MaxForce = Vector3.new(1e7, 1e7, 1e7)
+    BodyVelocity.P = 30000
+    BodyVelocity.Velocity = Vector3.zero
+    BodyVelocity.Parent = RootPart
+
+    BodyGyro = Instance.new("BodyGyro")
+    BodyGyro.MaxTorque = Vector3.new(1e7, 1e7, 1e7)
+    BodyGyro.P = 30000
+    BodyGyro.D = 1000
+    BodyGyro.Parent = RootPart
+
+    FlyConnection = RunService.RenderStepped:Connect(function()
+        if not Flying or not RootPart or not Humanoid
+            or Humanoid.Health <= 0 then
+            StopFly()
+            return
+        end
+
+        local cam = workspace.CurrentCamera
+        if not cam then return end
+
+        local move = Humanoid.MoveDirection
+        local vertical = 0
+
+        if UIS:IsKeyDown(Enum.KeyCode.Space) or Ascending then
+            vertical = 1
+        end
+
+        if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or Descending then
+            vertical = -1
+        end
+
+        BodyVelocity.Velocity =
+            move * FlySpeed +
+            Vector3.new(0, vertical * FlySpeed, 0)
+
+        BodyGyro.CFrame = cam.CFrame
+    end)
+end
+
+-- RESPAWN
+LP.CharacterAdded:Connect(function()
+    StopFly()
+    task.wait(0.7)
+    GetCharacter()
+end)
+
+-- LOADING SCREEN
+local LoadingGui = Instance.new("ScreenGui")
+LoadingGui.Name = "CokeLoading"
+LoadingGui.ResetOnSpawn = false
+LoadingGui.Parent = PlayerGui
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(300, 160)
+Main.Position = UDim2.new(0.5, -150, 0.5, -80)
+Main.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Main.Parent = LoadingGui
+
+Instance.new("UICorner", Main).CornerRadius =
+    UDim.new(0, 14)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.BackgroundTransparency = 1
+Title.Text = "COKE HUB V7"
+Title.TextColor3 = Color3.fromRGB(255, 60, 60)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 23
+Title.Parent = Main
+
+local Status = Instance.new("TextLabel")
+Status.Position = UDim2.fromOffset(0, 43)
+Status.Size = UDim2.new(1, 0, 0, 25)
+Status.BackgroundTransparency = 1
+Status.Text = "Presiona para comenzar"
+Status.TextColor3 = Color3.new(1, 1, 1)
+Status.Font = Enum.Font.Gotham
+Status.TextSize = 13
+Status.Parent = Main
+
+local BarBackground = Instance.new("Frame")
+BarBackground.Position = UDim2.fromOffset(20, 105)
+BarBackground.Size = UDim2.new(1, -40, 0, 12)
+BarBackground.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
+BarBackground.Parent = Main
+
+Instance.new("UICorner", BarBackground).CornerRadius =
+    UDim.new(1, 0)
+
+local Bar = Instance.new("Frame")
+Bar.Size = UDim2.new(0, 0, 1, 0)
+Bar.BackgroundColor3 = Color3.fromRGB(220, 20, 35)
+Bar.Parent = BarBackground
+
+Instance.new("UICorner", Bar).CornerRadius =
+    UDim.new(1, 0)
+
+local StartButton = Instance.new("TextButton")
+StartButton.Position = UDim2.fromOffset(20, 125)
+StartButton.Size = UDim2.new(1, -40, 0, 28)
+StartButton.BackgroundColor3 = Color3.fromRGB(170, 0, 0)
+StartButton.Text = "START SCRIPT"
+StartButton.TextColor3 = Color3.new(1, 1, 1)
+StartButton.Font = Enum.Font.GothamBold
+StartButton.TextSize = 13
+StartButton.Parent = Main
+
+Instance.new("UICorner", StartButton).CornerRadius =
+    UDim.new(0, 7)
+
+-- CREATE HUB
+local function CreateHub()
+
+    local Window = WindUI:CreateWindow({
+        Title = "Coke Hub V7",
+        Author = "Game Detection",
+        Icon = "cup-soda",
+        Theme = "Dark",
+        Size = UDim2.fromOffset(360, 400),
+        ToggleKey = Enum.KeyCode.RightControl,
+
+        OpenButton = {
+            Title = "Coke Hub",
+            Icon = "cup-soda",
+            CornerRadius = UDim.new(1, 0),
+            StrokeThickness = 2,
+            Enabled = true,
+            Draggable = true,
+            OnlyMobile = false,
+
+            Color = ColorSequence.new(
+                Color3.fromHex("#FF0000"),
+                Color3.fromHex("#8B0000")
+            )
+        }
+    })
+
+    local FeaturesTab = Window:Tab({
+        Title = "Features",
+        Icon = "zap"
+    })
+
+    FeaturesTab:Section({Title = "Fly"})
+
+    FeaturesTab:Toggle({
+        Title = "Fly",
+        Desc = "Mobile + PC Flight",
+        Value = false,
+        Callback = function(value)
+            if value then StartFly() else StopFly() end
+        end
+    })
+
+    FeaturesTab:Slider({
+        Title = "Fly Speed",
+        Desc = "Flight speed",
+        Step = 5,
+        Value = {Min = 10, Max = 200, Default = 50},
+        Callback = function(value)
+            FlySpeed = value
+        end
+    })
+
+    if CurrentGame and not IsGEF then
+        FeaturesTab:Section({Title = "Basic"})
+
+        FeaturesTab:Slider({
+            Title = "Walk Speed",
+            Desc = "Movement speed",
+            Step = 5,
+            Value = {Min = 16, Max = 200, Default = 16},
+            Callback = function(value)
+                if Humanoid then
+                    Humanoid.WalkSpeed = value
+                end
+            end
+        })
+    end
+
+    -- GEF FEATURES
+    if IsGEF then
+        FeaturesTab:Section({Title = "GEF Features"})
+
+        local HitAura = false
+        local ESPGEFs = false
+        local ESPMoney = false
+        local BringAll = false
+        local BringRange = 50
+
+        local HitAuraConnection
+        local BringConnection
+
+        local ESPFolder = Instance.new("Folder")
+        ESPFolder.Name = "CokeESP"
+        ESPFolder.Parent = CoreGui
+
+        local function ClearESP()
+            for _, v in pairs(ESPFolder:GetChildren()) do
+                v:Destroy()
+            end
+        end
+
+        local function CreateESP(obj, color, text)
+            if not obj then return end
+
+            local part =
+                obj:IsA("Model") and
+                (obj.PrimaryPart or
+                obj:FindFirstChildWhichIsA("BasePart"))
+                or obj
+
+            if not part or not part:IsA("BasePart") then
+                return
+            end
+
+            local highlight = Instance.new("Highlight")
+            highlight.Adornee = obj
+            highlight.FillColor = color
+            highlight.OutlineColor = color
+            highlight.FillTransparency = 0.55
+            highlight.Parent = ESPFolder
+
+            local billboard = Instance.new("BillboardGui")
+            billboard.Adornee = part
+            billboard.Size = UDim2.new(0, 110, 0, 28)
+            billboard.StudsOffset = Vector3.new(0, 3.2, 0)
+            billboard.AlwaysOnTop = true
+            billboard.Parent = ESPFolder
+
+            local label = Instance.new("TextLabel")
+            label.Size = UDim2.new(1, 0, 1, 0)
+            label.BackgroundTransparency = 1
+            label.Text = text or obj.Name
+            label.TextColor3 = color
+            label.TextStrokeTransparency = 0.25
+            label.Font = Enum.Font.GothamBold
+            label.TextSize = 13
+            label.Parent = billboard
+        end
+
+        FeaturesTab:Toggle({
+            Title = "Fullbright / Always Day",
+            Desc = "Ilumina todo el mapa",
+            Value = false,
+            Callback = function(value)
+                Fullbright = value
+
+                if value then
+                    OriginalBrightness = Lighting.Brightness
+                    OriginalClockTime = Lighting.ClockTime
+                    OriginalFog = Lighting.FogEnd
+                    OriginalGlobalShadows = Lighting.GlobalShadows
+
+                    Lighting.Brightness = 2
+                    Lighting.ClockTime = 14
+                    Lighting.FogEnd = 100000
+                    Lighting.GlobalShadows = false
+                else
+                    if OriginalBrightness ~= nil then
+                        Lighting.Brightness = OriginalBrightness
+                    end
+                    if OriginalClockTime ~= nil then
+                        Lighting.ClockTime = OriginalClockTime
+                    end
+                    if OriginalFog ~= nil then
+                        Lighting.FogEnd = OriginalFog
+                    end
+                    if OriginalGlobalShadows ~= nil then
+                        Lighting.GlobalShadows = OriginalGlobalShadows
+                    end
+                end
+            end
+        })
+
+        FeaturesTab:Toggle({
+            Title = "ESP GEFs",
+            Desc = "Resalta todos los GEFs",
+            Value = false,
+            Callback = function(value)
+                ESPGEFs = value
+
+                if not value and not ESPMoney then
+                    ClearESP()
+                end
+
+                if value then
+                    task.spawn(function()
+                        while ESPGEFs do
+                            pcall(function()
+                                local gefs = workspace:FindFirstChild("GEFs")
+                                if gefs then
+                                    for _, v in pairs(gefs:GetChildren()) do
+                                        CreateESP(
+                                            v,
+                                            Color3.fromRGB(255, 40, 40),
+                                            "GEF"
+                                        )
+                                    end
+                                end
+                            end)
+                            task.wait(1.2)
+                        end
+
+                        if not ESPMoney then ClearESP() end
+                    end)
+                end
+            end
+        })
+
+        FeaturesTab:Toggle({
+            Title = "ESP Money / Pickups",
+            Desc = "Resalta dinero y objetos",
+            Value = false,
+            Callback = function(value)
+                ESPMoney = value
+
+                if not value and not ESPGEFs then
+                    ClearESP()
+                end
+
+                if value then
+                    task.spawn(function()
+                        while ESPMoney do
+                            pcall(function()
+                                local pickups = workspace:FindFirstChild("Pickups")
+                                if pickups then
+                                    for _, v in pairs(pickups:GetChildren()) do
+                                        CreateESP(
+                                            v,
+                                            Color3.fromRGB(50, 255, 80),
+                                            v.Name
+                                        )
+                                    end
+                                end
+                            end)
+                            task.wait(1.5)
+                        end
+
+                        if not ESPGEFs then ClearESP() end
+                    end)
+                end
+            end
+        })
+
+        FeaturesTab:Toggle({
+            Title = "Hit Aura",
+            Desc = "Ataca GEFs cercanos automáticamente",
+            Value = false,
+            Callback = function(value)
+                HitAura = value
+
+                if HitAuraConnection then
+                    HitAuraConnection:Disconnect()
+                    HitAuraConnection = nil
+                end
+
+                if value then
+                    HitAuraConnection = RunService.Heartbeat:Connect(function()
+                        pcall(function()
+                            local gefs = workspace:FindFirstChild("GEFs")
+
+                            if gefs and RootPart then
+                                for _, v in pairs(gefs:GetChildren()) do
+                                    local part =
+                                        v:IsA("Model") and
+                                        (v.PrimaryPart or
+                                        v:FindFirstChildWhichIsA("BasePart"))
+                                        or v
+
+                                    if part and part:IsA("BasePart") then
+                                        local dist =
+                                            (part.Position - RootPart.Position).Magnitude
+
+                                        if dist <= 18 then
+                                            local tool =
+                                                Character and
+                                                Character:FindFirstChildOfClass("Tool")
+
+                                            if tool then tool:Activate() end
+                                        end
+                                    end
+                                end
+                            end
+                        end)
+                    end)
+                end
+            end
+        })
+
+        FeaturesTab:Slider({
+            Title = "Bring Range",
+            Desc = "Rango para atraer objetos",
+            Step = 5,
+            Value = {Min = 10, Max = 150, Default = 50},
+            Callback = function(value)
+                BringRange = value
+            end
+        })
+
+        FeaturesTab:Toggle({
+            Title = "Bring All",
+            Desc = "Atrae todos los objetos en el rango",
+            Value = false,
+            Callback = function(value)
+                BringAll = value
+
+                if BringConnection then
+                    BringConnection:Disconnect()
+                    BringConnection = nil
+                end
+
+                if value then
+                    BringConnection = RunService.Heartbeat:Connect(function()
+                        pcall(function()
+                            local pickups = workspace:FindFirstChild("Pickups")
+
+                            if pickups and RootPart then
+                                for _, v in pairs(pickups:GetChildren()) do
+                                    local part =
+                                        v:IsA("Model") and
+                                        (v.PrimaryPart or
+                                        v:FindFirstChildWhichIsA("BasePart"))
+                                        or v
+
+                                    if part and part:IsA("BasePart") then
+                                        local dist =
+                                            (part.Position - RootPart.Position).Magnitude
+
+                                        if dist <= BringRange and dist > 3 then
+                                            part.CFrame =
+                                                RootPart.CFrame *
+                                                CFrame.new(0, 2.5, -2)
+                                        end
+                                    end
+                                end
+                            end
+                        end)
+                    end)
+                end
+            end
+        })
+
+        FeaturesTab:Button({
+            Title = "Teleport to nearest Pickup",
+            Desc = "Te teletransporta al item más cercano",
+            Callback = function()
+                pcall(function()
+                    local pickups = workspace:FindFirstChild("Pickups")
+
+                    if pickups and RootPart then
+                        local closest, dist = nil, math.huge
+
+                        for _, v in pairs(pickups:GetChildren()) do
+                            local part =
+                                v:IsA("Model") and
+                                (v.PrimaryPart or
+                                v:FindFirstChildWhichIsA("BasePart"))
+                                or v
+
+                            if part and part:IsA("BasePart") then
+                                local d =
+                                    (part.Position - RootPart.Position).Magnitude
+
+                                if d < dist then
+                                    dist = d
+                                    closest = part
+                                end
+                            end
+                        end
+
+                        if closest then
+                            RootPart.CFrame =
+                                closest.CFrame + Vector3.new(0, 3, 0)
+                        end
+                    end
+                end)
+            end
+        })
+    end
+
+    -- UNKNOWN GAME FEATURES
+    if IsUnknown then
+        FeaturesTab:Section({Title = "Basic Features"})
+
+        FeaturesTab:Slider({
+            Title = "Walk Speed",
+            Desc = "Movement speed",
+            Step = 5,
+            Value = {Min = 16, Max = 200, Default = 16},
+            Callback = function(value)
+                if Humanoid then
+                    Humanoid.WalkSpeed = value
+                end
+            end
+        })
+
+        FeaturesTab:Slider({
+            Title = "Jump Power",
+            Desc = "Jump height",
+            Step = 5,
+            Value = {Min = 50, Max = 200, Default = 50},
+            Callback = function(value)
+                if Humanoid then
+                    Humanoid.UseJumpPower = true
+                    Humanoid.JumpPower = value
+                end
+            end
+        })
+
+        local BasicESP = Instance.new("Folder")
+        BasicESP.Name = "CokeBasicESP"
+        BasicESP.Parent = CoreGui
+
+        local ESPEnabled = false
+
+        FeaturesTab:Toggle({
+            Title = "ESP Players",
+            Desc = "Resalta otros jugadores",
+            Value = false,
+            Callback = function(value)
+                ESPEnabled = value
+
+                for _, v in pairs(BasicESP:GetChildren()) do
+                    v:Destroy()
+                end
+
+                if value then
+                    task.spawn(function()
+                        while ESPEnabled do
+                            for _, v in pairs(BasicESP:GetChildren()) do
+                                v:Destroy()
+                            end
+
+                            for _, plr in pairs(Players:GetPlayers()) do
+                                if plr ~= LP and plr.Character then
+                                    local highlight = Instance.new("Highlight")
+                                    highlight.Adornee = plr.Character
+                                    highlight.FillColor = Color3.fromRGB(0, 170, 255)
+                                    highlight.OutlineColor = Color3.fromRGB(0, 170, 255)
+                                    highlight.FillTransparency = 0.6
+                                    highlight.Parent = BasicESP
+                                end
+                            end
+
+                            task.wait(1.5)
+                        end
+
+                        for _, v in pairs(BasicESP:GetChildren()) do
+                            v:Destroy()
+                        end
+                    end)
+                end
+            end
+        })
+    end
+
+    -- SCRIPTS TAB
+    local ScriptsTab = Window:Tab({
+        Title = "Scripts",
+        Icon = "code"
+    })
+
+    if CurrentGame then
+        ScriptsTab:Paragraph({
+            Title = CurrentGame.Name,
+            Desc = "Compatible scripts"
+        })
+
+        for _, scriptInfo in ipairs(CurrentGame.Scripts) do
+            ScriptsTab:Button({
+                Title = scriptInfo.Name,
+                Desc = scriptInfo.Description,
+                Callback = scriptInfo.Callback
+            })
+        end
+    else
+        ScriptsTab:Paragraph({
+            Title = "No Custom Scripts",
+            Desc = "Este juego todavía no tiene scripts personalizados."
+        })
+    end
+
+    -- GAME INFO TAB
+    local InfoTab = Window:Tab({
+        Title = "Game Info",
+        Icon = "gamepad-2"
+    })
+
+    InfoTab:Paragraph({
+        Title = GameName,
+        Desc = "Game ID: " .. tostring(GameId)
+    })
+
+    if IsGEF then
+        InfoTab:Paragraph({
+            Title = "GEF Detected ✓",
+            Desc = "Features especiales activadas"
+        })
+    elseif IsUnknown then
+        InfoTab:Paragraph({
+            Title = "Unknown Game",
+            Desc = "Basic Features activadas"
+        })
+    else
+        InfoTab:Paragraph({
+            Title = "Custom Game Detected ✓",
+            Desc = "Features personalizadas activadas"
+        })
+    end
+
+    FeaturesTab:Select()
+
+    return Window
+end
+
+-- START PROCESS
+local Started = false
+
+StartButton.MouseButton1Click:Connect(function()
+    if Started then return end
+
+    Started = true
+    StartButton.Visible = false
+
+    Status.Text = "Preparando Coke Hub..."
+
+    for i = 1, 100 do
+        Bar.Size = UDim2.new(i / 100, 0, 1, 0)
+        Status.Text = "Cargando... " .. i .. "%"
+        task.wait(0.01)
+    end
+
+    Status.Text = "Finalizando..."
+
+    local success, result = pcall(CreateHub)
+
+    if not success then
+        Status.Text = "Error: " .. tostring(result)
+        StartButton.Visible = true
+        Started = false
+        warn("Coke Hub Error:", result)
+        return
+    end
+
+    task.wait(0.15)
+    LoadingGui:Destroy()
+
+    local msg = "Features cargadas correctamente!"
+
+    if IsGEF then
+        msg = "GEF Features + Fly cargadas!"
+    elseif IsUnknown then
+        msg = "Basic Features + Fly cargadas!"
+    else
+        msg = "Custom Game + Fly cargados!"
+    end
+
+    WindUI:Notify({
+        Title = "Coke Hub V7",
+        Content = msg,
+        Duration = 3
+    })
+
+    print("Coke Hub V7 loaded!")
+    print("Game: " .. GameName)
+    print("ID: " .. tostring(GameId))
+end)
+
+print("Coke Hub V7 initialized")
